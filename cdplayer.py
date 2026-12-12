@@ -1,21 +1,10 @@
 #!/usr/bin/python3
 import pygame, vlc, sys, os, time
 from pygame.locals import *
-import RPi.GPIO as GPIO
+from gpiozero import Button
 
 #Use this to set the local environment to output to display
 os.environ["SDL_FBDEV"] = "/dev/fb1"
-
-#Setup Buttons
-GPIO.setmode(GPIO.BCM)
-button_1 = 16
-button_2 = 20
-button_3 = 21
-button_4 = 26
-GPIO.setup(button_1, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-GPIO.setup(button_2, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-GPIO.setup(button_3, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-GPIO.setup(button_4, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
 #Init pygame
 pygame.init()
@@ -58,7 +47,42 @@ print("Ready")
 #Load Default screen
 show_text(str(current_track))
 
-while (1):
+#Setup buttons
+button_1 = Button(16)
+button_2 = Button(20)
+button_3 = Button(21)
+button_4 = Button(26)
+
+#Functions for button presses
+def button1():
+    global current_track
+    current_track -= 1
+    if current_track <= 1:
+        current_track = 1
+        listplayer.play()
+    else:
+        show_text(str(current_track))
+    listplayer.previous()
+
+def button2():
+    global current_track
+    if current_track > cdtracks:
+        listplayer.stop()
+        current_track = 0
+    else:
+        current_track += 1
+        show_text(str(current_track))
+    listplayer.next()
+
+def button3():
+    listplayer.pause()
+    show_text("||")
+
+def button4():
+    pygame.quit()
+    sys.exit()
+
+while True:
     #print(currenttrack)
     if not cddrive.get_empty():
         #print("A CD is in this drive"
@@ -84,36 +108,8 @@ while (1):
             listplayer="Empty"
         else:
             pass
-    press_1 = GPIO.input(button_1)
-    if press_1 == False:
-        if current_track > cdtracks:
-            listplayer.stop()
-            current_track = 0
-        else:
-            current_track += 1
-            show_text(str(current_track))
-        listplayer.next()
-        time.sleep(0.5)
-        #pygame.quit()
-        #sys.exit()
-    press_2 = GPIO.input(button_2)
-    if press_2 == False:
-        current_track -= 1
-        if current_track <= 1:
-            current_track = 1
-            listplayer.play()
-        else:
-            show_text(str(current_track))
-        listplayer.previous()
-        time.sleep(0.5)
-    press_3 = GPIO.input(button_3)
-    if press_3 == False:
-        listplayer.pause()
-        show_text("||")
-        time.sleep(0.5)
-    press_4 = GPIO.input(button_4)
-    if press_4 == False:
-        print('Button 4 pressed')
-        time.sleep(0.5)
-        pygame.quit()
-        sys.exit()
+
+    button_1.when_pressed = button1
+    button_2.when_pressed = button2
+    button_3.when_pressed = button3
+    button_4.when_pressed = button4
