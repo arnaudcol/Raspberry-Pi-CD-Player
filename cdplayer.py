@@ -4,8 +4,11 @@ import RPi.GPIO as GPIO
 from pygame.locals import *
 from PIL import Image
 
+# Shared stop event for clean thread shutdown
+stop_event = threading.Event()
+
 logging.basicConfig(
-    filename='cdplayer12.log',
+    filename='cdplayer.log',
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
     filemode='w' # 'a' for append (default), 'w' for overwrite
@@ -106,6 +109,7 @@ cd_total_tracks = 0                                                 #Total numbe
 cd_track_list = []                                                  #Track list
 cd_front_cover = "cd.png"                                           #cd_front_cover image
 cd_tracks = {}
+cd_restart = False
 
 #Setup VLC
 vlc_player = vlc.MediaPlayer("cdda:///dev/sr0", (":cdda-track=1")) # Replace /dev/sr0 with your CD drive path
@@ -118,7 +122,8 @@ def load_interface():
     #Default CD image
     pygameSurface = pygame.image.load(os.path.join(picdir,"cd.png")).convert_alpha()
     pygameSurface = pygame.transform.scale(pygameSurface, (600,600))
-    screen.blit(pygameSurface, (1320,200))
+    #screen.blit(pygameSurface, (1320,200))
+    screen.blit(pygameSurface, (0,200))
 
     #Next Image
     img = pygame.image.load(os.path.join(picdir,"next_white.png")).convert_alpha()
@@ -153,30 +158,41 @@ def load_interface():
     #Artist Image
     img = pygame.image.load(os.path.join(picdir,"artist_white.png")).convert_alpha()
     img = pygame.transform.scale(img, (100,100))
-    screen.blit(img, (50,450))    
+    screen.blit(img, (630,350))
 
     #Album Image
     img = pygame.image.load(os.path.join(picdir,"cd_white.png")).convert_alpha()
     img = pygame.transform.scale(img, (100,100))
-    screen.blit(img, (50,650))
+    screen.blit(img, (630,550))
+
+    #Time Image
+    img = pygame.image.load(os.path.join(picdir,"time_white.png")).convert_alpha()
+    img = pygame.transform.scale(img, (100,100))
+    screen.blit(img, (630,750))
 
     pygame.display.flip()
 
-def show_track_text(text):
+def show_track_text(text,blink):
     show_cover()
-    pygame.draw.rect(screen, (0,0,0), (0,200,1320,200))
+    pygame.draw.rect(screen, (0,0,0), (625,200,1920,100))
+    if(blink):
+        pygame.display.flip()
+        time.sleep(1)
     if(isinstance(text,(int,float))):
-        screen.blit(font_track.render(str(cd_current_track) + "/" + str(cd_total_tracks) + " " + cd_track_list[int(cd_current_track)-1], False, (255, 255, 255)),(50, 300))
+        screen.blit(font_track.render(str(cd_current_track) + "/" + str(cd_total_tracks) + " " + cd_track_list[int(cd_current_track)-1], False, (255, 255, 255)),(630, 200))
         logging.info("Showing Track: " + str(cd_current_track) + "/" + str(cd_total_tracks) + " " + cd_track_list[int(cd_current_track)-1])
     else:
-        screen.blit(font_track.render(text, False, (255, 255, 255)),(50, 300))
+        screen.blit(font_track.render(text, False, (255, 255, 255)),(630, 200))
         logging.info("Showing Text: " + text)
     pygame.display.flip()
+#Need to work on displaying track time and updating it as the track plays, currently just shows the total track time
+
 
 def show_cover():
     pygameSurface = pygame.image.load(os.path.join(picdir,cd_front_cover)).convert_alpha()
     pygameSurface = pygame.transform.scale(pygameSurface, (600,600))
-    screen.blit(pygameSurface, (1320,200))
+    #screen.blit(pygameSurface, (1320,200))
+    screen.blit(pygameSurface, (0,200))
     pygame.display.flip()
     logging.info("Showing Front Cover: " + cd_front_cover)
 
@@ -188,9 +204,9 @@ def change_volume():
     logging.info("New Volume: " + str(vlc_volume))
 
 def load_cd():
-    show_track_text("Loading Disc")
+    show_track_text("Loading Disc",False)
     logging.info("Loading Disc")
-    global cd_current_disc, cd_total_tracks, cd_track_list, cd_tracks
+    global cd_current_disc, cd_total_tracks, cd_track_list, cd_tracks, cd_current_track
     cd_current_disc = discid.read()
     cd_current_track = 1
     cd_total_tracks = cd_current_disc.last_track_num
@@ -202,11 +218,11 @@ def load_cd():
 
 def load_cd_info():
     global cd_track_list, cd_front_cover,cd_tracks
-    show_track_text("Getting Track Listing")
+    show_track_text("Getting Track Listing", False)
     try:
         result = musicbrainzngs.get_releases_by_discid(cd_current_disc.id,includes=["artists","recordings"])
     except musicbrainzngs.ResponseError:
-        show_track_text("Disc not found or bad response")
+        show_track_text("Disc not found or bad response", True)
     else:
         if result.get("disc"):
             cd_info = result["disc"]["release-list"][0]
@@ -217,16 +233,17 @@ def load_cd_info():
                         x['track-list']
                         for z in x['track-list']:
                             cd_track_list.append(z['recording']['title'])
-                            cd_tracks[z['position']]={'artist':z['artist-credit-phrase'],'title':z['recording']['title']}
+                            cd_tracks[z['position']]={'artist':z['artist-credit-phrase'],'title':z['recording']['title'],'length':z['length'],'minutes':int((int(z['length']) / (1000 * 60)) % 60),'seconds':int(int(z['length'])/1000%60)}
                             logging.info("Track: " + str(z['recording']['title']))
             if cd_info["artist-credit-phrase"] == 'Various Artists':
-                screen.blit(font_title.render(str(cd_info["artist-credit-phrase"] + ": " + str(cd_tracks['1']['artist']) ), False, (255, 255, 255)),(175, 480)) #Need to expand this to other tracks
+                screen.blit(font_title.render(str(cd_info["artist-credit-phrase"] + ": " + str(cd_tracks['1']['artist']) ), False, (255, 255, 255)),(750, 380)) #Need to expand this to other tracks
             else:
-                screen.blit(font_title.render(str(cd_info["artist-credit-phrase"]), False, (255, 255, 255)),(175, 480))
-            screen.blit(font_title.render(str(cd_info["title"]), False, (255, 255, 255)),(175, 680))
-            pygame.draw.rect(screen, (0,0,0), (30,200,1280,200))
+                screen.blit(font_title.render(str(cd_info["artist-credit-phrase"]), False, (255, 255, 255)),(750, 380))
+            screen.blit(font_title.render(str(cd_info["title"]), False, (255, 255, 255)),(750, 580))
+            screen.blit(font_title.render(str(cd_tracks['1']['minutes']) + ":" + str(cd_tracks['1']['seconds']), False, (255, 255, 255)),(750, 780))
+            pygame.draw.rect(screen, (0,0,0), (625,200,1920,100))
             pygame.display.flip()
-            show_track_text(cd_current_track)
+            show_track_text(cd_current_track, False)
             try:
                 cover_art_b = musicbrainzngs.get_image_front(result["disc"]["release-list"][0]["id"],size=250)
             except musicbrainzngs.ResponseError:
@@ -244,50 +261,49 @@ def load_cd_info():
 
 #vlc event manager requires an event to be sent to the calling function!!!
 def play_track(track):
-    global vlc_player
+    global vlc_player, cd_restart
+    cd_restart = False
     vlc_player = vlc.MediaPlayer("cdda:///dev/sr0", (":cdda-track=" + str(track)))
     vlc_player.audio_set_volume(vlc_volume)
     vlc_player.play()
     logging.info("Playing: "+ str(track) + " @ Volume: " + str(vlc_volume))
     if(len(cd_track_list) != 0):
-        show_track_text(track)
+        show_track_text(track, False)
 
 #Threads
 def play_cd():
-    global vlc_player, cd_current_track
-    while True:
+    global vlc_player, cd_current_track, cd_restart
+    while not stop_event.is_set():
         vlc_state = vlc_player.get_state()
         logging.info(vlc_state)
-        if vlc_state == vlc.State.NothingSpecial:
+        logging.info(cd_restart)
+        if vlc_state == vlc.State.NothingSpecial or cd_restart:
             try:
                 if len(cd_rom.get_disc_mode()) > 0:
                     load_cd()
-                    time.sleep(20)
+                    time.sleep(5)
             except:
                 logging.info("No CD : VLC NothingSpecial")
                 load_interface()
-                show_track_text("Insert Disc")
+                show_track_text("Insert Disc", False)
+                show_cover()
         elif vlc_state == vlc.State.Ended:
             cd_current_track += 1
             if cd_current_track > cd_total_tracks:
-                cd_current_track = cd_total_tracks
+                #cd_current_track = cd_total_tracks
+                vlc_player.pause()
             else:
-                pass
-            vlc_player.pause()
-            play_track(cd_current_track)
+                vlc_player.pause()
+                play_track(cd_current_track)
         elif vlc_state == vlc.State.Stopped:
-            vlc_player.stop()
-            #try:
-            #    if len(cd_rom.get_disc_mode()) > 0:
-            #        load_cd()
-            #        time.sleep(20)
-            #except:
-            #    logging.info("No CD : VLC Stopped")
-            #    load_interface()
-            #    show_track_text("Insert Disc")
+            pass
+            #vlc_player.stop()
+            #cd_restart = True
+        elif vlc_state == vlc.State.Paused:
+            show_track_text(cd_current_track, True)
         else:
             pass
-        time.sleep(1)
+        stop_event.wait(1)
 
 def touch_control():
     global cd_current_track, vlc_volume
@@ -300,8 +316,7 @@ def touch_control():
         elif event.type == evdev.ecodes.EV_KEY:
             if(event.value == 0):                   #This is triggered on release
                 if x < 500 and y < 500:
-                    pygame.quit()
-                    quit()
+                    shutdown()
                 elif x < 400 and y > 3300:                  #Previous Track
                     cd_current_track -= 1
                     if cd_current_track <= 1:
@@ -326,13 +341,12 @@ def touch_control():
                     change_volume()
 
 def remote_control():
-    global cd_current_track, vlc_volume, cd_front_cover
-    while True:
+    global cd_current_track, vlc_volume, cd_front_cover, cd_restart
+    while not stop_event.is_set():
         GPIO.wait_for_edge(11, GPIO.FALLING)
         code = on_ir_receive(11)
         if code == 16726470:                        #Power
-            pygame.quit()
-            sys.exit()
+            shutdown()
         elif code == 16733100:                      #Arrow Up
             pass
         elif code == 16731060:                      #Arrow Down
@@ -364,10 +378,11 @@ def remote_control():
             pass
         elif code == 16765740:                      #Home
             vlc_player.stop()
-        elif code == 16714230:                      #Return
-            vlc_player.stop()
             cd_front_cover = "cd.png"
+            cd_restart = True
             cd_rom.eject_media_drive() #just eject_media doesn't work it won't load disc after eject
+        elif code == 16714230:                      #Return
+            pass
         elif code == 16712190:                      #Volume Up
             vlc_volume += 5
             change_volume()
@@ -375,13 +390,31 @@ def remote_control():
             vlc_volume -= 5
             change_volume()
 
+def shutdown():
+    logging.info("Shutdown initiated")
+    stop_event.set()                        # Signal all threads to stop
+    vlc_player.stop()                       # Stop VLC playback
+    cd_load.join(timeout=3)                 # Wait for cd thread to finish
+    remote_load.join(timeout=3)             # Wait for remote thread to finish
+    touch_load.join(timeout=3)              # Wait for touch thread to finish
+    GPIO.cleanup()                          # Clean up GPIO
+    pygame.quit()                           # Quit pygame
+    logging.info("Shutdown complete")
+    sys.exit(0)
+
 if __name__ =="__main__":
     load_interface()
 
-    cd_load = threading.Thread(target = play_cd)
-    remote_load = threading.Thread(target = remote_control)
-    touch_load = threading.Thread(target = touch_control)
+    cd_load = threading.Thread(target=play_cd, daemon=True)
+    remote_load = threading.Thread(target=remote_control, daemon=True)
+    touch_load = threading.Thread(target=touch_control, daemon=True)
 
     remote_load.start()
     touch_load.start()
     cd_load.start()
+
+    try:
+        while not stop_event.is_set():
+            stop_event.wait(1)
+    except KeyboardInterrupt:
+        shutdown()
