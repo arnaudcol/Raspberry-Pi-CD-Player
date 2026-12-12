@@ -6,14 +6,7 @@ from gpiozero import Button
 from PIL import Image
 
 #Use this to set the local environment to output to display
-#os.environ["SDL_FBDEV"] = "/dev/fb1"
-
-os.putenv('SDL_VIDEODRIVER', 'fbcon')
-os.putenv('SDL_FBDEV', '/dev/fb1')
-os.putenv('SDL_MOUSEDRV', 'TSLIB')
-os.putenv('SDL_MOUSEDEV', '/dev/input/touchscreen')
-
-
+os.environ["SDL_FBDEV"] = "/dev/fb1"
 #Setup screen
 X = 320 #Screen width
 Y = 240 #Screen height
