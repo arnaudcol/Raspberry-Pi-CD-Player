@@ -89,7 +89,7 @@ picdir = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'images')
 cd_state = "empty"      #Flag to check if the drive is empty
 current_track = 1       #Current track number
 total_tracks = 0        #Total number of tracks
-vlc_player = "Empty"    #Variable for the VLC cli library
+#vlc_player = "Empty"    #Variable for the VLC cli library
 current_volume = 25     #Volume level
 cd_track_list = []          #Track list
 
@@ -200,29 +200,43 @@ def load_cd():
                 pygameSurface = pygame.transform.scale(pygameSurface, (600,600))
             scrn.blit(pygameSurface, (1320,200))
             pygame.display.flip()
+            show_text(current_track)
             change_volume()
         elif result.get("cdstub"):
             print("artist:\t" % result["cdstub"]["artist"])
             print("title:\t" % result["cdstub"]["title"])
         cd_state == "playing"
-        play_track("dummy", current_track, current_volume)
+        play_track("nope",current_track,current_volume)
+
+
 
 def play_track(event, track, volume):
-    global vlc_player, current_track
-    if(track != current_track):
-        current_track = track
+    global vlc_player
     print(track)
-    print(current_track)
-    if(vlc_player != "Empty"):
-        vlc_player.pause()
-    else:
-        pass
-    vlc_player = vlc.MediaPlayer("cdda:///dev/sr0", (":cdda-track=" + str(track))) # Replace /dev/sr0 with your CD drive path
-    event_manager = vlc_player.event_manager()
-    event_manager.event_attach(vlc.EventType.MediaPlayerEndReached, play_track, current_track+1, current_volume)
+    #if(vlc_player != "Empty"):
+   #     vlc_player.stop()
+   # else:
+   #     pass
+    media = instance.media_new("cdda:///dev/sr0", (":cdda-track=" + str(track)))
+    vlc_player.set_media(media)
     vlc_player.audio_set_volume(volume)
     vlc_player.play()
-    show_text(current_track)
+
+    
+    
+    
+    #vlc_player = vlc.MediaPlayer("cdda:///dev/sr0", (":cdda-track=" + str(track))) # Replace /dev/sr0 with your CD drive path
+    #event_manager = vlc_player.event_manager()
+    #event_manager.event_attach(vlc.EventType.MediaPlayerEndReached, play_track, track+1, current_volume)
+
+    #vlc_player.audio_set_volume(volume)
+    #vlc_player.play()
+
+# Create a VLC instance and MediaPlayer
+instance = vlc.Instance()
+vlc_player = instance.media_player_new()
+event_manager = vlc_player.event_manager()
+event_manager.event_attach(vlc.EventType.MediaPlayerEndReached, play_track, current_track+1, current_volume)
 
 def check_cd():
     global cd_state
@@ -260,7 +274,8 @@ def touch_control():
                         current_track = 1
                     else:
                         pass
-                    play_track("dummy", current_track, current_volume)
+                    show_text(current_track)
+                    play_track("nope",current_track,current_volume)
 
                 elif x > 1650 and x < 2500 and y > 3300:    #Play/Paude
                     vlc_player.pause()
@@ -271,7 +286,8 @@ def touch_control():
                         current_track = total_tracks
                     else:
                         pass
-                    play_track("dummy", current_track, current_volume)
+                    show_text(current_track)
+                    play_track("nope",current_track,current_volume)
                 
                 elif x > 3500 and y < 500:                  #Volume Up
                     current_volume += 5
@@ -302,7 +318,8 @@ def remote_control():
                 current_track = 1
             else:
                 pass
-            play_track("dummy", current_track, current_volume)
+            show_text(current_track)
+            play_track(current_track,current_volume)
 
         elif code == 16745340:                      #Arrow Right
             current_track += 1
@@ -310,7 +327,8 @@ def remote_control():
                 current_track = total_tracks
             else:
                 pass
-            play_track("dummy", current_track, current_volume)
+            show_text(current_track)
+            play_track(current_track,current_volume)
 
         elif code == 16741260:                      #Select
             vlc_player.pause()
