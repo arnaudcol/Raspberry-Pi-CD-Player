@@ -1,0 +1,13 @@
+use last image of bullseye
+copy wpa_supplicant.conf to boot
+
+
+curl https://download.argon40.com/podsystem.sh | bash
+sudo apt update
+sudo apt full-upgrade
+sudo apt-get install --reinstall libraspberrypi0 libraspberrypi-dev libraspberrypi-doc libraspberrypi-bin
+sudo apt install python3-pip
+pip3 install pygame --break-system-packages
+pip3 install evdev --break-system-packages
+
+
