@@ -6,32 +6,56 @@ from PIL import Image
 
 #Use this to set the local environment to output to display
 os.environ["SDL_FBDEV"] = "/dev/fb1"
-
-#path to images
-picdir = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'images')
+#Setup screen
+X = 320 #Screen width
+Y = 240 #Screen height
 
 #Init pygame
 pygame.init()
 pygame.mouse.set_visible(False)
 
-#Setup screen
-X = 320 #Screen width
-Y = 240 #Screen height
-DEFAULT_IMAGE_SIZE = (X, Y) #default size of images
+#Init screen
 scrn = pygame.display.set_mode((X, Y))
 
-#Navigation Icons
-navigation_icons = ["previous_white.png","next_white.png","play_pause_white.png","power_white.png"]
-icon_positions = [50,117,180,250]
-scrn.fill((0,0,0),Rect(0,0,300,25))
-for i in range(len(navigation_icons)):
-    img = pygame.image.load(os.path.join(picdir,navigation_icons[i])).convert_alpha()
-    img = pygame.transform.scale(img, (25,25))
-    scrn.blit(img, (icon_positions[i],0))
+#Load font settings
+pygame.font.init()
+defaultFont = pygame.font.SysFont(None,200)
+
+#Check for presence of CD-ROM
+num_cddrives = pygame.cdrom.get_count()
+
+#Init CD ROM
+cddrive = pygame.cdrom.CD(0)
+cddrive.init()
+cdtracks = cddrive.get_numtracks()
+
+#Setup buttons
+button_1 = Button(16)
+button_2 = Button(20)
+button_3 = Button(21)
+button_4 = Button(26)
+
+####
+#Global Variables
+####
+#Flag to check if the drive is empty
+listplayer = "Empty"
+#current track number
+current_track = 1
+#play/pause state
+paused = False
+#track list
+cd_tracks = []
+#path to images
+picdir = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'images')
 
 def show_text(text):
-    global scrn,current_track,paused
+    global scrn,current_track,paused,defaultFont,cd_tracks
+    #print(cd_tracks)
+    titleFont = pygame.font.SysFont(None,30)
     scrn.fill((0,0,0),Rect(160,75,300,240))
+    scrn.fill((0,0,0),Rect(0,225,300,240))
+    scrn.blit(titleFont.render(cd_tracks[int(current_track)-1], False, (255, 255, 255)),(10, 225))
     if(paused):
         pygameSurface = pygame.image.load(os.path.join(picdir,"pause_white.png")).convert_alpha()
         pygameSurface = pygame.transform.scale(pygameSurface, (100,100))
@@ -42,35 +66,37 @@ def show_text(text):
         scrn.blit(defaultFont.render(text, False, (255, 255, 255)),(195, 95))
     pygame.display.flip()
 
-#Load font settings
-pygame.font.init()
-defaultFont = pygame.font.SysFont(None,200)
-
-#Check for CD-ROM
-num_cddrives = pygame.cdrom.get_count()
-if num_cddrives == 0:
-    show_text("No CD-ROM")
-
-#Load pygame CD information
-cddrive = pygame.cdrom.CD(0)
-cddrive.init()
-cdtracks = cddrive.get_numtracks()
-
-#Load CD data
-musicbrainzngs.set_useragent("python-discid-example", "0.1", "yosur@mail")
+def load_navigation():
+    navigation_icons = ["previous_white.png","next_white.png","play_pause_white.png","power_white.png"]
+    icon_positions = [50,117,180,250]
+    scrn.fill((0,0,0),Rect(0,0,300,25))
+    for i in range(len(navigation_icons)):
+        img = pygame.image.load(os.path.join(picdir,navigation_icons[i])).convert_alpha()
+        img = pygame.transform.scale(img, (25,25))
+        scrn.blit(img, (icon_positions[i],0))
 
 def load_cd():
+    global cd_tracks,current_track,paused
+    if num_cddrives == 0:
+        show_text("No CD-ROM")
+        return
+    musicbrainzngs.set_useragent("python-discid-example", "0.1", "yosur@mail")
     disc = discid.read()
     try:
-        result = musicbrainzngs.get_releases_by_discid(disc.id,includes=["artists","labels"])
+        result = musicbrainzngs.get_releases_by_discid(disc.id,includes=["artists","recordings"])
     except musicbrainzngs.ResponseError:
         print("disc not found or bad response")
     else:
         if result.get("disc"):
+            cd_tracks=[]
+            paused = False
+            cd_info = result["disc"]["release-list"][0]
+            for x in cd_info['medium-list'][0]['track-list']:
+                cd_tracks.append(x['recording']['title'])
             titleFont = pygame.font.SysFont(None,30)
             scrn.fill((0,0,0),Rect(0,25,300,240))
-            scrn.blit(titleFont.render("Title:  "+str(result["disc"]["release-list"][0]["title"]), False, (255, 255, 255)),(10, 35))
-            scrn.blit(titleFont.render("Artist:  "+str(result["disc"]["release-list"][0]["artist-credit-phrase"]), False, (255, 255, 255)),(10, 55))
+            scrn.blit(titleFont.render("Title:  "+str(cd_info["title"]), False, (255, 255, 255)),(10, 35))
+            scrn.blit(titleFont.render("Artist:  "+str(cd_info["artist-credit-phrase"]), False, (255, 255, 255)),(10, 55))
             try:
                 cover_art_b = musicbrainzngs.get_image_front(result["disc"]["release-list"][0]["id"],size=250)
             except musicbrainzngs.ResponseError:
@@ -82,27 +108,14 @@ def load_cd():
                 pygameSurface = pygame.transform.scale(pygameSurface, (150,150))
             scrn.blit(pygameSurface, (10,75))
             pygame.display.flip()
-            #time.sleep(5)
+            show_text(str(current_track))
+           #time.sleep(5)
         elif result.get("cdstub"):
             print("artist:\t" % result["cdstub"]["artist"])
             print("title:\t" % result["cdstub"]["title"])
         
-#Flag to check if the drive is empty
-listplayer = "Empty"
-current_track = 1
-paused = False
-print("Ready")
-
-load_cd()
-
-#Load Default screen
-#show_text(str(current_track))
-
-#Setup buttons
-button_1 = Button(16)
-button_2 = Button(20)
-button_3 = Button(21)
-button_4 = Button(26)
+load_navigation()
+#load_cd()
 
 #Functions for button presses
 def button1():
@@ -155,7 +168,6 @@ while True:
             listplayer.set_media_list(medialist)
             listplayer.play()
             load_cd()
-            show_text(str(current_track))
         else:
             pass
             #print("CD is playing")
