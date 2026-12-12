@@ -1,11 +1,19 @@
 #!/usr/bin/python3
 import pygame, vlc, sys, os, time, discid, musicbrainzngs, io
 from pygame.locals import *
+from evdev import *
 from gpiozero import Button
 from PIL import Image
 
 #Use this to set the local environment to output to display
-os.environ["SDL_FBDEV"] = "/dev/fb1"
+#os.environ["SDL_FBDEV"] = "/dev/fb1"
+
+os.putenv('SDL_VIDEODRIVER', 'fbcon')
+os.putenv('SDL_FBDEV', '/dev/fb1')
+os.putenv('SDL_MOUSEDRV', 'TSLIB')
+os.putenv('SDL_MOUSEDEV', '/dev/input/touchscreen')
+
+
 #Setup screen
 X = 320 #Screen width
 Y = 240 #Screen height
@@ -151,6 +159,55 @@ def button4():
     pygame.quit()
     sys.exit()
 
+devices = [InputDevice(path) for path in list_devices()]
+# Define IR input
+irin = None
+for device in devices:
+    #print(device.path, device.name, device.phys)
+    if(device.name=="gpio_ir_recv"):
+        irin = device
+
+if(irin == None):
+    print("Unable to find IR input device, exiting")
+    exit(1)
+
+print("IR input device found at", irin.path)
+
+# Read events and return string
+def readInputEvent(device):
+    for event in device.read_loop():
+        #print(event)
+        #print(event.code)
+        #print(event.type)
+        #print(event.value)
+        if event.code == 4 and event.type == 4 and event.value == 156:
+            print("Power")
+            button4()
+        if event.code == 4 and event.type == 4 and event.value == 202:
+            print("Up")
+        if event.code == 4 and event.type == 4 and event.value == 193:
+            print("Right")
+            button2()
+        if event.code == 4 and event.type == 4 and event.value == 210:
+            print("Down")
+        if event.code == 4 and event.type == 4 and event.value == 153:
+            print("Left")
+            button1()
+        if event.code == 4 and event.type == 4 and event.value == 206:
+            print("Select")
+            button3()
+        if event.code == 4 and event.type == 4 and event.value == 157:
+            print("Menu")
+        if event.code == 4 and event.type == 4 and event.value == 203:
+            print("Home")
+        if event.code == 4 and event.type == 4 and event.value == 144:
+            print("Back")
+        if event.code == 4 and event.type == 4 and event.value == 128:
+            print("Volume Up")
+        if event.code == 4 and event.type == 4 and event.value == 129:
+            print("Volume Down")
+
+
 while True:
     #print(currenttrack)
     if not cddrive.get_empty():
@@ -182,3 +239,4 @@ while True:
     button_2.when_pressed = button2
     button_3.when_pressed = button3
     button_4.when_pressed = button4
+    readInputEvent(irin)
