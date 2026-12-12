@@ -185,8 +185,6 @@ def show_track_text(text,blink):
         screen.blit(font_track.render(text, False, (255, 255, 255)),(630, 200))
         logging.info("Showing Text: " + text)
     pygame.display.flip()
-#Need to work on displaying track time and updating it as the track plays, currently just shows the total track time
-
 
 def show_cover():
     pygameSurface = pygame.image.load(os.path.join(picdir,cd_front_cover)).convert_alpha()
